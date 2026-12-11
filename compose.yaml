@@ -1,0 +1,190 @@
+services:
+  opencloud:
+    image: ${OC_DOCKER_IMAGE:-opencloudeu/opencloud}:${OC_DOCKER_TAG:-9}
+    container_name: ${PROJECT_IDENTIFIER:-opencloud}-server
+    user: ${OC_CONTAINER_UID_GID:-0:0}
+    entrypoint:
+      - /bin/sh
+    command:
+      - "-c"
+      - |
+        cat << 'EOF' > /etc/opencloud/csp.yaml
+        directives:
+          default-src:
+            - "'none'"
+          base-uri:
+            - "'self'"
+          child-src:
+            - "'self'"
+          connect-src:
+            - "'self'"
+            - "blob:"
+            - "https://${COLLABORA_HOSTNAME}"
+            - "wss://${COLLABORA_HOSTNAME}"
+            - "https://raw.githubusercontent.com/opencloud-eu/awesome-apps/"
+          font-src:
+            - "'self'"
+            - "data:"
+          frame-ancestors:
+            - "'self'"
+          frame-src:
+            - "'self'"
+            - "blob:"
+            - "https://${COLLABORA_HOSTNAME}"
+            - "https://embed.diagrams.net/"
+          img-src:
+            - "'self'"
+            - "data:"
+            - "blob:"
+            - "https://${COLLABORA_HOSTNAME}"
+            - "https://raw.githubusercontent.com/opencloud-eu/awesome-apps/"
+          manifest-src:
+            - "'self'"
+          media-src:
+            - "'self'"
+          object-src:
+            - "'self'"
+            - "blob:"
+          script-src:
+            - "'self'"
+            - "'unsafe-inline'"
+            - "https://${COLLABORA_HOSTNAME}"
+          style-src:
+            - "'self'"
+            - "'unsafe-inline'"
+            - "https://${COLLABORA_HOSTNAME}"
+        EOF
+        opencloud init || true
+        opencloud server
+    depends_on:
+      thumbnails:
+        condition: service_healthy
+      collabora:
+        condition: service_started
+    environment:
+      COLLABORA_HOSTNAME: ${COLLABORA_HOSTNAME}
+      PROXY_CSP_CONFIG_FILE_LOCATION: /etc/opencloud/csp.yaml
+      OC_ADD_RUN_SERVICES: ${START_ADDITIONAL_SERVICES:-collaboration}
+      OC_URL: https://${OC_DOMAIN}
+      OC_DOMAIN: ${OC_DOMAIN}
+      OC_LOG_LEVEL: ${LOG_LEVEL:-info}
+      OC_LOG_COLOR: "${LOG_PRETTY:-false}"
+      OC_LOG_PRETTY: "${LOG_PRETTY:-false}"
+      PROXY_TLS: "false"
+      OC_INSECURE: "${INSECURE:-false}"
+      PROXY_ENABLE_BASIC_AUTH: "${PROXY_ENABLE_BASIC_AUTH:-false}"
+      IDM_CREATE_DEMO_USERS: "${DEMO_USERS:-false}"
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD}
+      IDM_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD}
+      COLLABORATION_WOPI_SRC: https://${OC_DOMAIN}
+      COLLABORATION_APP_NAME: CollaboraOnline
+      COLLABORATION_APP_PRODUCT: Collabora
+      COLLABORATION_APP_ADDR: https://${COLLABORA_HOSTNAME}
+      COLLABORATION_APP_ICON: https://${COLLABORA_HOSTNAME}/favicon.ico
+      COLLABORATION_APP_INSECURE: "${INSECURE:-false}"
+      COLLABORATION_CS3API_DATAGATEWAY_INSECURE: "${INSECURE:-false}"
+      COLLABORATION_APP_PROOF_DISABLE: "true"
+      MICRO_REGISTRY: ${MICRO_REGISTRY:-nats-js-kv}
+      NOTIFICATIONS_SMTP_HOST: "${SMTP_HOST:-}"
+      NOTIFICATIONS_SMTP_PORT: "${SMTP_PORT:-}"
+      NOTIFICATIONS_SMTP_SENDER: "${SMTP_SENDER:-OpenCloud Notifications <notifications@${OC_DOMAIN}>}"
+      NOTIFICATIONS_SMTP_USERNAME: "${SMTP_USERNAME:-}"
+      NOTIFICATIONS_SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      NOTIFICATIONS_SMTP_INSECURE: "${SMTP_INSECURE:-false}"
+      NOTIFICATIONS_SMTP_AUTHENTICATION: "${SMTP_AUTHENTICATION:-}"
+      NOTIFICATIONS_SMTP_ENCRYPTION: "${SMTP_TRANSPORT_ENCRYPTION:-none}"
+      FRONTEND_ARCHIVER_MAX_SIZE: "10000000000"
+      FRONTEND_CHECK_FOR_UPDATES: "${CHECK_FOR_UPDATES:-true}"
+      OC_SHARING_PUBLIC_SHARE_MUST_HAVE_PASSWORD: "${OC_SHARING_PUBLIC_SHARE_MUST_HAVE_PASSWORD:-true}"
+      OC_SHARING_PUBLIC_WRITEABLE_SHARE_MUST_HAVE_PASSWORD: "${OC_SHARING_PUBLIC_WRITEABLE_SHARE_MUST_HAVE_PASSWORD:-false}"
+      OC_PASSWORD_POLICY_DISABLED: "${OC_PASSWORD_POLICY_DISABLED:-false}"
+      OC_PASSWORD_POLICY_MIN_CHARACTERS: "${OC_PASSWORD_POLICY_MIN_CHARACTERS:-8}"
+      OC_PASSWORD_POLICY_MIN_LOWERCASE_CHARACTERS: "${OC_PASSWORD_POLICY_MIN_LOWERCASE_CHARACTERS:-1}"
+      OC_PASSWORD_POLICY_MIN_UPPERCASE_CHARACTERS: "${OC_PASSWORD_POLICY_MIN_UPPERCASE_CHARACTERS:-1}"
+      OC_PASSWORD_POLICY_MIN_DIGITS: "${OC_PASSWORD_POLICY_MIN_DIGITS:-1}"
+      OC_PASSWORD_POLICY_MIN_SPECIAL_CHARACTERS: "${OC_PASSWORD_POLICY_MIN_SPECIAL_CHARACTERS:-1}"
+      OC_ENABLE_GUEST_LINKS: "${OC_ENABLE_GUEST_LINKS:-false}"
+      OC_DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE:-en}
+      OC_GRPC_MAX_RECEIVED_MESSAGE_SIZE: ${OC_GRPC_MAX_RECEIVED_MESSAGE_SIZE:-}
+      OC_EXCLUDE_RUN_SERVICES: ${OC_EXCLUDE_RUN_SERVICES:-thumbnails}
+      WEBDAV_THUMBNAILS_GENERATOR_URL: http://thumbnails:9186
+      # Optional external OIDC overrides (uncomment and set in .env when ready)
+      # OC_OIDC_ISSUER: ${OIDC_ISSUER_URL:-}
+      # IDP_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+      # WEB_OIDC_AUTHORITY: ${OIDC_ISSUER_URL:-}
+      # PROXY_ROLE_ASSIGNMENT_DRIVER: ${PROXY_ROLE_ASSIGNMENT_DRIVER:-default}
+      # PROXY_ROLE_ASSIGNMENT_OIDC_CLAIM: ${PROXY_ROLE_ASSIGNMENT_OIDC_CLAIM:-roles}
+    volumes:
+      - ${OC_CONFIG_DIR:-/opt/stackvolumes/${PROJECT_IDENTIFIER:-opencloud}/config}:/etc/opencloud
+      - ${OC_DATA_DIR:-/opt/stackvolumes/${PROJECT_IDENTIFIER:-opencloud}/data}:/var/lib/opencloud
+      - /opt/stackvolumes/${PROJECT_IDENTIFIER:-opencloud}/apps:/var/lib/opencloud/web/assets/apps
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik-net
+      - traefik.http.routers.${PROJECT_IDENTIFIER:-opencloud}.entrypoints=websecure, web
+      - traefik.http.routers.${PROJECT_IDENTIFIER:-opencloud}.rule=Host(`${OC_DOMAIN}`)
+      - traefik.http.services.${PROJECT_IDENTIFIER:-opencloud}.loadbalancer.server.port=9200
+    networks:
+      - traefik-net
+      - thumbnails-net
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always
+
+  thumbnails:
+    image: ${OC_DOCKER_IMAGE:-opencloudeu/opencloud-rolling}:${OC_DOCKER_TAG:-9.3.0}
+    container_name: ${PROJECT_IDENTIFIER:-opencloud}-thumbnails
+    user: ${OC_CONTAINER_UID_GID:-1000:1000}
+    command: ["thumbnails", "server"]
+    environment:
+      THUMBNAILS_HTTP_ADDR: 0.0.0.0:9186
+      MICRO_REGISTRY: memory
+      OC_LOG_LEVEL: ${LOG_LEVEL:-info}
+      OC_LOG_COLOR: "${LOG_PRETTY:-false}"
+      OC_LOG_PRETTY: "${LOG_PRETTY:-false}"
+    networks:
+      - thumbnails-net
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "opencloud", "thumbnails", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    logging:
+      driver: ${LOG_DRIVER:-local}
+    restart: always
+
+  collabora:
+    image: collabora/code:${COLLABORA_VERSION:-latest}
+    container_name: ${PROJECT_IDENTIFIER:-opencloud}-collabora
+    restart: always
+    cap_add:
+      - MKNOD
+    environment:
+      - aliasgroup1=https://${OC_DOMAIN}:443
+      - server_name=${COLLABORA_HOSTNAME}
+      - username=${COLLABORA_ADMIN_USER:-admin}
+      - password=${COLLABORA_ADMIN_PASSWORD}
+      - dictionaries=${COLLABORA_DICTIONARIES:-de_CH de_DE en_US}
+      - extra_params=--o:ssl.enable=false --o:ssl.termination=true --o:net.frame_ancestors=${OC_DOMAIN}
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik-net
+      - traefik.http.routers.${PROJECT_IDENTIFIER:-opencloud}-collabora.entrypoints=websecure, web
+      - traefik.http.routers.${PROJECT_IDENTIFIER:-opencloud}-collabora.rule=Host(`${COLLABORA_HOSTNAME}`)
+      - traefik.http.services.${PROJECT_IDENTIFIER:-opencloud}-collabora.loadbalancer.server.port=9980
+    networks:
+      - traefik-net
+
+networks:
+  traefik-net:
+    external: true
+  thumbnails-net:
+    internal: true
