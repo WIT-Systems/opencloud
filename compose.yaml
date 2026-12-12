@@ -69,7 +69,7 @@ services:
               - role_name: user
                 claim_value: "opencloud_users"
         role_quotas:
-          "d7beeea8-8ff4-406b-8fb6-ab2dd81e6b11": 10737418240
+          "d7beeea8-8ff4-406b-8fb6-ab2dd81e6b11": 5737418240
           "2aadd357-682c-406b-8874-293091995fdd": 53687091200
         additional_policies:
           - name: default
