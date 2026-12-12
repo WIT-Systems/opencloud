@@ -46,10 +46,15 @@ Browse official and community extensions at:
 
 1. **Download the release archive** (`.zip` or `.tar.gz`) from the app's GitHub Releases page onto the Docker host.
 2. **Extract into the persistent `/apps` host directory** (adjust the path to match your `/opt/stackvolumes/.../apps` mount):
+   ```
+   unzip excalidraw-1.3.0.zip -d /opt/stackvolumes/opencloud/apps/
+   ```
 
    ```bash
    cd /opt/stackvolumes/opencloud/apps
    unzip /tmp/<app-release>.zip
+
+
    ```
 
 3. **Ensure `0:0` ownership and readable permissions** (required since the stack runs as `0:0` and serves static assets):

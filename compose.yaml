@@ -19,6 +19,7 @@ services:
           connect-src:
             - "'self'"
             - "blob:"
+            - "https://${IDP_DOMAIN}"
             - "https://${COLLABORA_HOSTNAME}"
             - "wss://${COLLABORA_HOSTNAME}"
             - "https://raw.githubusercontent.com/opencloud-eu/awesome-apps/"
@@ -30,6 +31,7 @@ services:
           frame-src:
             - "'self'"
             - "blob:"
+            - "https://${IDP_DOMAIN}"
             - "https://${COLLABORA_HOSTNAME}"
             - "https://embed.diagrams.net/"
           img-src:
@@ -54,6 +56,49 @@ services:
             - "'unsafe-inline'"
             - "https://${COLLABORA_HOSTNAME}"
         EOF
+        cat << 'EOF' > /etc/opencloud/proxy.yaml
+        role_assignment:
+          driver: oidc
+          oidc_role_mapper:
+            role_claim: groups
+            role_mapping:
+              - role_name: admin
+                claim_value: opencloud_admin
+              - role_name: spaceadmin
+                claim_value: opencloud_spaceadmin
+              - role_name: user
+                claim_value: "opencloud_users"
+        role_quotas:
+          "d7beeea8-8ff4-406b-8fb6-ab2dd81e6b11": 10737418240
+          "2aadd357-682c-406b-8874-293091995fdd": 53687091200
+        additional_policies:
+          - name: default
+            routes:
+              - endpoint: /.well-known/caldav
+                backend: http://radicale:5232
+                remote_user_header: X-Remote-User
+                skip_x_access_token: true
+                additional_headers:
+                  - X-Script-Name: /caldav
+              - endpoint: /.well-known/carddav
+                backend: http://radicale:5232
+                remote_user_header: X-Remote-User
+                skip_x_access_token: true
+                additional_headers:
+                  - X-Script-Name: /carddav
+              - endpoint: /caldav/
+                backend: http://radicale:5232
+                remote_user_header: X-Remote-User
+                skip_x_access_token: true
+                additional_headers:
+                - X-Script-Name: /caldav
+              - endpoint: /carddav/
+                backend: http://radicale:5232
+                remote_user_header: X-Remote-User
+                skip_x_access_token: true
+                additional_headers:
+                - X-Script-Name: /carddav
+        EOF
         opencloud init || true
         opencloud server
     depends_on:
@@ -62,6 +107,7 @@ services:
       collabora:
         condition: service_started
     environment:
+      IDP_DOMAIN: ${IDP_DOMAIN}
       COLLABORA_HOSTNAME: ${COLLABORA_HOSTNAME}
       PROXY_CSP_CONFIG_FILE_LOCATION: /etc/opencloud/csp.yaml
       OC_ADD_RUN_SERVICES: ${START_ADDITIONAL_SERVICES:-collaboration}
@@ -70,12 +116,35 @@ services:
       OC_LOG_LEVEL: ${LOG_LEVEL:-info}
       OC_LOG_COLOR: "${LOG_PRETTY:-false}"
       OC_LOG_PRETTY: "${LOG_PRETTY:-false}"
+      OC_EXCLUDE_RUN_SERVICES: idp
+      OC_OIDC_ISSUER: ${OC_OIDC_ISSUER}
+      PROXY_OIDC_ISSUER: ${OC_OIDC_ISSUER}
+      PROXY_OIDC_REWRITE_WELLKNOWN: "true"
+      WEB_OIDC_CLIENT_ID: ${OC_OIDC_CLIENT_ID:-web}
+      WEB_OIDC_SCOPE: ${OC_OIDC_CLIENT_SCOPES:-openid profile email}
+      WEBFINGER_WEB_OIDC_CLIENT_ID: ${OC_OIDC_CLIENT_ID:-web}
+      WEBFINGER_WEB_OIDC_CLIENT_SCOPES: "openid profile email offline_access"
+      WEBFINGER_DESKTOP_OIDC_CLIENT_ID: ${OC_OIDC_CLIENT_ID:-web}
+      WEBFINGER_DESKTOP_OIDC_CLIENT_SCOPES: "openid profile email offline_access"
+      WEBFINGER_ANDROID_OIDC_CLIENT_ID: ${OC_OIDC_CLIENT_ID:-web}
+      WEBFINGER_ANDROID_OIDC_CLIENT_SCOPES: "openid profile email offline_access"
+      WEBFINGER_IOS_OIDC_CLIENT_ID: ${OC_OIDC_CLIENT_ID:-web}
+      WEBFINGER_IOS_OIDC_CLIENT_SCOPES: "openid profile email offline_access"
+      PROXY_AUTOPROVISION_ACCOUNTS: "true"
+      PROXY_AUTOPROVISION_CLAIM_USERNAME: preferred_username
+      PROXY_AUTOPROVISION_CLAIM_EMAIL: email
+      PROXY_AUTOPROVISION_CLAIM_DISPLAYNAME: name
+      PROXY_USER_OIDC_CLAIM: preferred_username
+      PROXY_USER_CS3_CLAIM: username
+      PROXY_ROLE_ASSIGNMENT_DRIVER: oidc
+      GRAPH_ASSIGN_DEFAULT_USER_ROLE: "false"
+      GRAPH_USERNAME_MATCH: none
       PROXY_TLS: "false"
       OC_INSECURE: "${INSECURE:-false}"
       PROXY_ENABLE_BASIC_AUTH: "${PROXY_ENABLE_BASIC_AUTH:-false}"
-      IDM_CREATE_DEMO_USERS: "${DEMO_USERS:-false}"
-      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD}
-      IDM_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD}
+      #IDM_CREATE_DEMO_USERS: "${DEMO_USERS:-false}"
+      #INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD}
+      #IDM_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD}
       COLLABORATION_WOPI_SRC: https://${OC_DOMAIN}
       COLLABORATION_APP_NAME: CollaboraOnline
       COLLABORATION_APP_PRODUCT: Collabora
@@ -106,14 +175,7 @@ services:
       OC_ENABLE_GUEST_LINKS: "${OC_ENABLE_GUEST_LINKS:-false}"
       OC_DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE:-en}
       OC_GRPC_MAX_RECEIVED_MESSAGE_SIZE: ${OC_GRPC_MAX_RECEIVED_MESSAGE_SIZE:-}
-      OC_EXCLUDE_RUN_SERVICES: ${OC_EXCLUDE_RUN_SERVICES:-thumbnails}
       WEBDAV_THUMBNAILS_GENERATOR_URL: http://thumbnails:9186
-      # Optional external OIDC overrides (uncomment and set in .env when ready)
-      # OC_OIDC_ISSUER: ${OIDC_ISSUER_URL:-}
-      # IDP_ISSUER_URL: ${OIDC_ISSUER_URL:-}
-      # WEB_OIDC_AUTHORITY: ${OIDC_ISSUER_URL:-}
-      # PROXY_ROLE_ASSIGNMENT_DRIVER: ${PROXY_ROLE_ASSIGNMENT_DRIVER:-default}
-      # PROXY_ROLE_ASSIGNMENT_OIDC_CLAIM: ${PROXY_ROLE_ASSIGNMENT_OIDC_CLAIM:-roles}
     volumes:
       - ${OC_CONFIG_DIR:-/opt/stackvolumes/${PROJECT_IDENTIFIER:-opencloud}/config}:/etc/opencloud
       - ${OC_DATA_DIR:-/opt/stackvolumes/${PROJECT_IDENTIFIER:-opencloud}/data}:/var/lib/opencloud
@@ -183,8 +245,47 @@ services:
     networks:
       - traefik-net
 
+  radicale:
+    image: ${RADICALE_DOCKER_IMAGE:-opencloudeu/radicale}:${RADICALE_DOCKER_TAG:-latest}
+    container_name: ${PROJECT_IDENTIFIER:-opencloud}-radicale
+    user: ${OC_CONTAINER_UID_GID:-0:0}
+    restart: unless-stopped
+    configs:
+      - source: radicale_config
+        target: /etc/radicale/config
+    volumes:
+      - /opt/stackvolumes/opencloud/radicale:/var/lib/radicale/collections
+    networks:
+      - traefik-net
+
 networks:
   traefik-net:
     external: true
   thumbnails-net:
     internal: true
+
+configs:
+  radicale_config:
+    content: |
+      [server]
+      hosts = 0.0.0.0:5232
+
+      [auth]
+      type = http_x_remote_user
+
+      [web]
+      type = none
+
+      [storage]
+      filesystem_folder = /var/lib/radicale/collections
+      predefined_collections = {
+          "def-addressbook": {
+              "D:displayname": "Address Book",
+              "tag": "VADDRESSBOOK"
+          },
+          "def-calendar": {
+              "C:supported-calendar-component-set": "VEVENT,VJOURNAL,VTODO",
+              "D:displayname": "Calendar",
+              "tag": "VCALENDAR"
+          }
+        }
