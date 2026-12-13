@@ -107,6 +107,7 @@ services:
       collabora:
         condition: service_started
     environment:
+      WEB_OPTION_DISABLE_SPONSOR_LINK: true #CONSIDER DONATING IF LEAVING THIS
       IDP_DOMAIN: ${IDP_DOMAIN}
       COLLABORA_HOSTNAME: ${COLLABORA_HOSTNAME}
       PROXY_CSP_CONFIG_FILE_LOCATION: /etc/opencloud/csp.yaml
